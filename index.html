@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全面健康指标计算器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="grid-noise"></div>
+  </div>
+
+  <main class="app-shell">
+    <header class="hero card">
+      <div class="hero-copy">
+        <p class="eyebrow">Health Intelligence Workspace</p>
+        <h1>全面健康指标计算器</h1>
+        <p class="subtitle">以临床常见公式为核心，整合 BMI、体脂、理想体重、能量需求与历史趋势，用一致的输入流程建立可追踪的个人健康档案。</p>
+        <div class="hero-badges" aria-hidden="true">
+          <span>WHO BMI</span>
+          <span>US Navy</span>
+          <span>Harris-Benedict</span>
+          <span>Mifflin-St Jeor</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <label>
+          档案
+          <select id="profileSelector" aria-label="档案选择器">
+            <option value="">当前输入</option>
+          </select>
+        </label>
+        <button type="button" id="saveProfileBtn" class="btn btn-secondary">保存档案</button>
+        <button type="button" id="loadProfileBtn" class="btn btn-secondary">载入档案</button>
+        <button type="button" id="deleteProfileBtn" class="btn btn-secondary">删除档案</button>
+      </div>
+    </header>
+
+    <section class="card stepper-card" aria-label="分步骤输入">
+      <div class="stepper" role="tablist" aria-label="表单步骤">
+        <button class="step active" type="button" data-step-target="1" role="tab" aria-selected="true">1. 基本信息</button>
+        <button class="step" type="button" data-step-target="2" role="tab" aria-selected="false">2. 体格测量</button>
+        <button class="step" type="button" data-step-target="3" role="tab" aria-selected="false">3. 体脂输入</button>
+        <button class="step" type="button" data-step-target="4" role="tab" aria-selected="false">4. 代谢参数</button>
+      </div>
+
+      <form id="healthForm" novalidate>
+        <section class="form-step active" data-step="1">
+          <h2>基本信息与单位</h2>
+          <div class="field-grid two">
+            <label>
+              姓名
+              <input id="name" name="name" type="text" autocomplete="name" placeholder="可选">
+            </label>
+            <label>
+              性别
+              <select id="sex" name="sex" required>
+                <option value="">请选择</option>
+                <option value="male">男性</option>
+                <option value="female">女性</option>
+              </select>
+            </label>
+            <label>
+              年龄
+              <input id="age" name="age" type="number" min="5" max="100" step="1" required>
+            </label>
+            <label>
+              单位系统
+              <select id="unitSystem" name="unitSystem" required>
+                <option value="metric">公制 (kg, cm)</option>
+                <option value="imperial">英制 (lb, in)</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="form-step" data-step="2" hidden>
+          <h2>身高体重与围度</h2>
+          <div class="field-grid three">
+            <label>
+              身高 (<span class="unit-label" data-unit="length">cm</span>)
+              <input id="height" name="height" type="number" min="50" step="0.1" required>
+            </label>
+            <label>
+              体重 (<span class="unit-label" data-unit="weight">kg</span>)
+              <input id="weight" name="weight" type="number" min="10" step="0.1" required>
+            </label>
+            <label>
+              腰围 (<span class="unit-label" data-unit="length">cm</span>)
+              <input id="waist" name="waist" type="number" min="20" step="0.1" required>
+            </label>
+            <label>
+              颈围 (<span class="unit-label" data-unit="length">cm</span>)
+              <input id="neck" name="neck" type="number" min="15" step="0.1" required>
+            </label>
+            <label>
+              臀围 (<span class="unit-label" data-unit="length">cm</span>)
+              <input id="hip" name="hip" type="number" min="20" step="0.1">
+            </label>
+            <label>
+              腹围 (<span class="unit-label" data-unit="length">cm</span>)
+              <input id="abdomen" name="abdomen" type="number" min="20" step="0.1">
+            </label>
+          </div>
+          <p class="hint">注：男性海军法优先使用腹围，女性海军法使用腰围 + 臀围。</p>
+        </section>
+
+        <section class="form-step" data-step="3" hidden>
+          <h2>体脂输入参数</h2>
+          <div class="field-grid three">
+            <label>
+              皮褶胸部 (mm)
+              <input id="sfChest" name="sfChest" type="number" min="1" step="0.1">
+            </label>
+            <label>
+              皮褶肱三头肌 (mm)
+              <input id="sfTriceps" name="sfTriceps" type="number" min="1" step="0.1">
+            </label>
+            <label>
+              皮褶髂上 (mm)
+              <input id="sfSuprailiac" name="sfSuprailiac" type="number" min="1" step="0.1">
+            </label>
+            <label>
+              皮褶大腿 (mm)
+              <input id="sfThigh" name="sfThigh" type="number" min="1" step="0.1">
+            </label>
+            <label>
+              皮褶腹部 (mm)
+              <input id="sfAbdomen" name="sfAbdomen" type="number" min="1" step="0.1">
+            </label>
+            <label>
+              BIA 阻抗 (Ohm)
+              <input id="biaResistance" name="biaResistance" type="number" min="150" max="1200" step="1">
+            </label>
+          </div>
+          <p class="hint">Jackson-Pollock 使用三点皮褶法；BIA 模拟优先使用阻抗值，若缺失将启用 BMI 代理回归。</p>
+        </section>
+
+        <section class="form-step" data-step="4" hidden>
+          <h2>代谢与目标</h2>
+          <div class="field-grid two">
+            <label>
+              活动水平
+              <select id="activityLevel" name="activityLevel" required>
+                <option value="1.2">久坐 (1.2)</option>
+                <option value="1.375">轻量活动 (1.375)</option>
+                <option value="1.55" selected>中等活动 (1.55)</option>
+                <option value="1.725">高强度活动 (1.725)</option>
+                <option value="1.9">竞技/重体力 (1.9)</option>
+              </select>
+            </label>
+            <label>
+              体重管理目标
+              <select id="goal" name="goal">
+                <option value="maintain" selected>维持体重</option>
+                <option value="loss">减脂</option>
+                <option value="gain">增肌</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <button id="prevStepBtn" type="button" class="btn btn-secondary">上一步</button>
+          <button id="nextStepBtn" type="button" class="btn btn-secondary">下一步</button>
+          <button id="calculateBtn" type="submit" class="btn btn-primary">计算并记录</button>
+        </div>
+
+        <p id="formError" class="error" role="alert" aria-live="assertive"></p>
+      </form>
+    </section>
+
+    <div id="reportArea">
+    <section id="resultsPanel" class="card report-results" aria-live="polite">
+      <div class="section-head">
+        <h2>计算结果</h2>
+        <div class="inline-actions">
+          <button type="button" id="exportPdfBtn" class="btn btn-secondary">导出 PDF(中文增强)</button>
+          <button type="button" id="exportImageBtn" class="btn btn-secondary">一键分享图片</button>
+          <button type="button" id="printBtn" class="btn btn-secondary">打印报告</button>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <article class="metric-card">
+          <h3>BMI</h3>
+          <p class="metric-value" id="bmiValue">--</p>
+          <p id="bmiCategory">--</p>
+          <div class="bmi-scale" aria-hidden="true">
+            <div class="seg seg-under"></div>
+            <div class="seg seg-normal"></div>
+            <div class="seg seg-over"></div>
+            <div class="seg seg-obese"></div>
+            <span id="bmiMarker" class="marker"></span>
+          </div>
+          <p id="riskAssessment" class="small">风险评估：--</p>
+        </article>
+
+        <article class="metric-card">
+          <h3>体脂率估算</h3>
+          <ul class="compact-list">
+            <li>美国海军法：<strong id="bfNavy">--</strong></li>
+            <li>Jackson-Pollock：<strong id="bfJP">--</strong></li>
+            <li>BIA 模拟：<strong id="bfBia">--</strong></li>
+            <li>综合体脂：<strong id="bfAvg">--</strong></li>
+          </ul>
+          <p id="bfCategory" class="small">体脂分级：--</p>
+        </article>
+
+        <article class="metric-card">
+          <h3>理想体重区间</h3>
+          <ul class="compact-list">
+            <li>Hamwi：<strong id="hamwi">--</strong></li>
+            <li>Devine：<strong id="devine">--</strong></li>
+            <li>Robinson：<strong id="robinson">--</strong></li>
+            <li>Miller：<strong id="miller">--</strong></li>
+          </ul>
+          <p id="idealRange" class="small">综合建议：--</p>
+        </article>
+
+        <article class="metric-card">
+          <h3>能量需求</h3>
+          <ul class="compact-list">
+            <li>Harris-Benedict BMR：<strong id="bmrHB">--</strong></li>
+            <li>Mifflin-St Jeor BMR：<strong id="bmrMSJ">--</strong></li>
+            <li>Katch-McArdle BMR：<strong id="bmrKM">--</strong></li>
+            <li>平均 TDEE：<strong id="tdeeAvg">--</strong></li>
+            <li>目标热量：<strong id="targetCalories">--</strong></li>
+          </ul>
+        </article>
+      </div>
+
+      <article class="recommendation">
+        <h3>个性化建议</h3>
+        <ul id="recommendationList"></ul>
+      </article>
+    </section>
+
+    <section class="card report-history" id="historyPanel">
+      <div class="section-head">
+        <h2>历史记录与趋势</h2>
+        <div class="inline-actions history-actions">
+          <label>
+            档案筛选
+            <select id="historyProfileFilter" aria-label="按档案筛选历史">
+              <option value="all">全部档案</option>
+            </select>
+          </label>
+          <label>
+            时间范围
+            <select id="historyRangeFilter" aria-label="按时间筛选历史">
+              <option value="all">全部时间</option>
+              <option value="7">最近7天</option>
+              <option value="30" selected>最近30天</option>
+              <option value="90">最近90天</option>
+            </select>
+          </label>
+          <button id="clearHistoryBtn" type="button" class="btn btn-secondary">清空历史</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart" aria-label="趋势图"></canvas>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>BMI</th>
+              <th>体脂%</th>
+              <th>体重(kg)</th>
+              <th>TDEE</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card disclosure report-disclosure">
+      <h2>公式与医学依据</h2>
+      <ul>
+        <li>BMI 分类依据 WHO 成年人标准；腰围风险阈值采用 WHO/IDF 常用切点。</li>
+        <li>体脂率包括美国海军围度法、Jackson-Pollock 三点皮褶法与 BIA 模拟回归。</li>
+        <li>理想体重采用 Hamwi、Devine、Robinson、Miller 四种临床常用公式。</li>
+        <li>BMR 使用 Harris-Benedict、Mifflin-St Jeor、Katch-McArdle，TDEE = BMR × 活动系数。</li>
+      </ul>
+      <p>本工具用于健康教育，不替代临床诊断。如存在慢病、孕期、极端体重变化，请咨询执业医生或注册营养师。</p>
+    </section>
+    </div>
+  </main>
+
+  <div class="tweaks-shell" id="tweaksShell">
+    <button type="button" class="tweaks-toggle" id="tweaksToggle" aria-expanded="false" aria-controls="tweaksPanel">Tweaks</button>
+    <aside class="tweaks-panel" id="tweaksPanel" hidden>
+      <h2>Tweaks</h2>
+      <label>
+        视觉方案
+        <select id="themeMode" aria-label="视觉方案切换">
+          <option value="clinic">Clinical Calm</option>
+          <option value="slate">Slate Lab</option>
+          <option value="sunrise">Amber Pulse</option>
+        </select>
+      </label>
+      <label>
+        布局密度
+        <select id="densityMode" aria-label="布局密度切换">
+          <option value="comfortable">舒展</option>
+          <option value="compact">紧凑</option>
+        </select>
+      </label>
+      <label class="tweak-inline" for="motionToggle">
+        <input id="motionToggle" type="checkbox" checked>
+        动效增强
+      </label>
+    </aside>
+  </div>
+</body>
+</html>
